@@ -1,0 +1,4 @@
+{
+  "watch": ["server.js", "src", ".env"],
+  "ignore": ["node_modules", "prisma/migrations", "../database", "../uploads", "*.log"]
+}

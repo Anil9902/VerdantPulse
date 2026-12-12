@@ -1,0 +1,230 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    Int                       @id @default(autoincrement())
+  name                  String
+  email                 String                    @unique
+  passwordHash          String
+  location              String?                   @default("")
+  bio                   String?                   @default("")
+  preferredReminderTime String                    @default("09:00")
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+
+  plants               Plant[]
+  wateringHistories    WateringHistory[]
+  notifications        Notification[]
+  notificationSettings UserNotificationSettings?
+  photoHistories       PlantPhotoHistory[]
+  healthReports        PlantHealthReport[]
+  aiChatHistories      AIChatHistory[]
+  diseaseAlerts        DiseaseAlert[]
+}
+
+model Plant {
+  id                          Int                 @id @default(autoincrement())
+  userId                      Int
+  name                        String
+  category                    String
+  species                     String?             @default("")
+  photoUrl                    String?             @default("")
+  lastWateredDate             DateTime
+  wateringFrequencyDays       Int
+  nextWateringDate            DateTime
+  sunlightRequirement         String
+  soilType                    String
+  healthStatus                String              @default("Healthy")
+  notes                       String?             @default("")
+  lastPhotoUploadAt           DateTime?
+  photoMonitoringIntervalDays Int?
+  createdAt                   DateTime            @default(now())
+  updatedAt                   DateTime            @updatedAt
+
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wateringHistories WateringHistory[]
+  notifications     Notification[]
+  photoHistories    PlantPhotoHistory[]
+  healthReports     PlantHealthReport[]
+  diseaseAlerts     DiseaseAlert[]
+
+  @@index([userId])
+  @@index([userId, nextWateringDate])
+}
+
+model WateringHistory {
+  id            Int       @id @default(autoincrement())
+  plantId       Int
+  userId        Int
+  wateredDate   DateTime
+  scheduledDate DateTime?
+  status        String    @default("completed") // completed | rescheduled | missed
+  wasOverdue    Boolean   @default(false)
+  notes         String?   @default("")
+  createdAt     DateTime  @default(now())
+
+  plant Plant @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, wateredDate])
+  @@index([plantId])
+}
+
+model Notification {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  plantId        Int?
+  type           String    // upcoming | due_today | daily_reminder | missed_watering | urgent_alert | overdue | watered | health | photo_reminder | disease_alert | system
+  title          String
+  message        String
+  priority       String    @default("normal") // low | normal | high | critical
+  alertKey       String?
+  channelSummary String?   @default("in_app")
+  metadata       String?   @default("")
+  dueDate        DateTime?
+  isRead         Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plant Plant? @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@index([userId, alertKey])
+}
+
+model UserNotificationSettings {
+  id                        Int       @id @default(autoincrement())
+  userId                    Int       @unique
+  emailAddress              String    @default("")
+  emailVerified             Boolean   @default(false)
+  emailVerificationCode     String?
+  emailVerificationExpires  DateTime?
+  mobileNumber              String    @default("")
+  mobileVerified            Boolean   @default(false)
+  mobileVerificationCode    String?
+  mobileVerificationExpires DateTime?
+  timezone                  String    @default("Asia/Kolkata")
+  morningReminderTime       String    @default("08:00")
+  eveningReminderTime       String    @default("19:00")
+  missedWateringAlerts      Boolean   @default(true)
+  urgentAlertRepeatHours    Int       @default(24) // 12 | 24 | 48
+  quietHoursEnabled         Boolean   @default(false)
+  quietHoursStart           String    @default("22:00")
+  quietHoursEnd             String    @default("07:00")
+  emailEnabled              Boolean   @default(true)
+  smsEnabled                Boolean   @default(false)
+  inAppEnabled              Boolean   @default(true)
+  wateringConfirmations     Boolean   @default(true)
+  wateringReminders         Boolean   @default(true)
+  photoRemindersEnabled     Boolean   @default(true)
+  photoReminderIntervalDays Int       @default(3) // 2 | 3 | 7
+  lastPhotoReminderAt       DateTime?
+  diseaseAlertsEnabled      Boolean   @default(true)
+  healthWarningsEnabled     Boolean   @default(true)
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PlantPhotoHistory {
+  id            Int                @id @default(autoincrement())
+  userId        Int
+  plantId       Int?
+  plantName     String
+  plantCategory String?            @default("")
+  photoUrl      String
+  symptoms      String?            @default("")
+  observations  String?            @default("")
+  capturedAt    DateTime           @default(now())
+
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plant        Plant?             @relation(fields: [plantId], references: [id], onDelete: SetNull)
+  healthReport PlantHealthReport?
+
+  @@index([userId, capturedAt])
+  @@index([plantId, capturedAt])
+}
+
+model PlantHealthReport {
+  id                    Int                @id @default(autoincrement())
+  userId                Int
+  plantId               Int?
+  photoHistoryId        Int?               @unique
+  plantName             String
+  plantCategory         String
+  photoUrl              String
+  plantIdentification   String
+  healthStatus          String             // Healthy Plant | Possible Disease | Possible Pest Attack | Nutrient Deficiency | Uncertain Image / Retake Required
+  possibleDisease       String
+  visibleSymptoms       String
+  possibleCauses        String
+  possiblePestProblems  String
+  suggestedTreatment    String
+  preventionMethods     String
+  recommendedFollowUp   String
+  confidenceLevel       String             // High | Moderate | Low
+  severity              String             @default("low") // low | moderate | high | uncertain
+  comparisonSummary     String?            @default("")
+  newSymptomsDetected   String?            @default("")
+  aiProvider            String?            @default("")
+  aiModel               String?            @default("")
+  reportHash            String
+  analyzedAt            DateTime           @default(now())
+
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plant        Plant?             @relation(fields: [plantId], references: [id], onDelete: SetNull)
+  photoHistory PlantPhotoHistory? @relation(fields: [photoHistoryId], references: [id], onDelete: SetNull)
+  diseaseAlerts DiseaseAlert[]
+
+  @@index([userId, analyzedAt])
+  @@index([plantId, analyzedAt])
+  @@map("PlantHealthReports")
+}
+
+model AIChatHistory {
+  id               Int      @id @default(autoincrement())
+  userId           Int
+  role             String   // user | assistant
+  message          String
+  isDomainRejected Boolean  @default(false)
+  aiProvider       String?  @default("")
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model DiseaseAlert {
+  id                 Int               @id @default(autoincrement())
+  userId             Int
+  plantId            Int?
+  reportId           Int
+  plantName          String
+  possibleDisease    String
+  severity           String
+  suggestedNextSteps String
+  alertHash          String
+  emailSent          Boolean           @default(false)
+  smsSent            Boolean           @default(false)
+  inAppSent          Boolean           @default(true)
+  deliveryNote       String?           @default("")
+  isResolved         Boolean           @default(false)
+  createdAt          DateTime          @default(now())
+
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plant  Plant?            @relation(fields: [plantId], references: [id], onDelete: SetNull)
+  report PlantHealthReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, alertHash])
+  @@index([userId, createdAt])
+  @@map("DiseaseAlerts")
+}
